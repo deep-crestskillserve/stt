@@ -9,5 +9,8 @@ dependencies = [
     "gradio>=5.46.1",
     "numpy>=2.3.3",
     "scipy>=1.16.2",
+    "sentencepiece>=0.2.1",
     "soundfile>=0.13.1",
+    "torch>=2.8.0",
+    "transformers>=4.56.2",
 ]
