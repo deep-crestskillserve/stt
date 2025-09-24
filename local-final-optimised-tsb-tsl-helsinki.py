@@ -56,8 +56,8 @@ def translate_text_to_english(text, source_lang):
         model_name = opus_model_map.get(source_lang)
         if model_name:
             translator = pipeline("translation", model=model_name, device=-1)  # device=-1 ensures CPU
-            # translated = translator(text, max_length=400)[0]['translation_text']
-            translated = translator(text)[0]['translation_text']
+            translated = translator(text, max_length=400)[0]['translation_text']
+            # translated = translator(text)[0]['translation_text']
             return translated
         else:
             return text  # Fallback: return original text if no model found
@@ -73,15 +73,15 @@ def translate_text_to_japanese(text, source_lang):
     try:
         if source_lang == "English":
             translator = pipeline("translation", model=en_to_ja_model, device=-1)  # device=-1 ensures CPU
-            # translated = translator(text, max_length=400)[0]['translation_text']
-            translated = translator(text)[0]['translation_text']
+            translated = translator(text, max_length=400)[0]['translation_text']
+            # translated = translator(text)[0]['translation_text']
             return translated
         else:
             # First translate to English, then to Japanese
             english_text = translate_text_to_english(text, source_lang)
             translator_ja = pipeline("translation", model=en_to_ja_model, device=-1)
-            # translated = translator_ja(english_text, max_length=400)[0]['translation_text']
-            translated = translator_ja(english_text)[0]['translation_text']
+            translated = translator_ja(english_text, max_length=400)[0]['translation_text']
+            # translated = translator_ja(english_text)[0]['translation_text']
             return translated
     except Exception as e:
         print(f"Translation error: {e}")
@@ -140,7 +140,8 @@ def transcribe_audio(audio_file, language, target):
         else:
             metadata = f"\n**Metadata:**\nTranscription Time: {elapsed_time:.2f} seconds"
         
-        return output + metadata
+        print(metadata)
+        return output
 
     except Exception as e:
         return f"Error during transcription: {str(e)}"

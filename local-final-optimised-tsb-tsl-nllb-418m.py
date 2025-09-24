@@ -5,11 +5,13 @@ import numpy as np
 from faster_whisper import WhisperModel 
 import time
 from transformers import pipeline
-import torch
+import nltk
+nltk.data.path.append("./nltk_data")
+
 
 # Initialize models for CPU
 model = WhisperModel("base", device="cpu", compute_type="int8")
-translator = pipeline("translation", model="facebook/nllb-200-distilled-600M", device=-1)  # device=-1 ensures CPU
+translator = pipeline("translation", model="facebook/m2m100_418M", device=-1)
 
 # Language code mapping for NLLB
 lang_nllb_map = {
@@ -37,15 +39,12 @@ def preprocess_audio(audio_file):
         return None
 
 def transcribe_audio(audio_file, language, target):
-    print("Audio file path:", audio_file)
     """Transcribe audio and optionally translate the result."""
-    if not audio_file:
-        return "Error: No audio file provided."
-    if not os.path.exists(audio_file):
+    if not audio_file or not os.path.exists(audio_file):
         return f"Error: Audio file {audio_file} does not exist."
-
+    print("Audio file path:", audio_file)
+    
     try:
-        # Map language for Whisper
         language_map = {
             "English": "en",
             "Spanish": "es",
@@ -57,10 +56,7 @@ def transcribe_audio(audio_file, language, target):
         }
         lang_code = language_map.get(language, "en")
 
-        # Measure transcription time
         start_time = time.time()
-        
-        # Handle audio formats requiring preprocessing
         if audio_file.endswith(('.webm', '.ogg')):
             audio_data = preprocess_audio(audio_file)
             if audio_data is None:
@@ -69,19 +65,30 @@ def transcribe_audio(audio_file, language, target):
         else:
             segments, _ = model.transcribe(audio_file, language=lang_code, beam_size=5)
         
-        transcription = "".join(segment.text for segment in segments)
+        # Split transcription into sentences
+        transcription_sentences = []
+        for segment in segments:
+            sentences = nltk.tokenize.sent_tokenize(segment.text.strip())
+            transcription_sentences.extend(sentences)
+        
+        transcription = " ".join(transcription_sentences)
         elapsed_time = time.time() - start_time
         
         output = f"Transcription: {transcription.strip()}\n"
         
-        # Translation if requested
         if target != "None":
             src_code = lang_nllb_map.get(language, "eng_Latn")
-            tgt_code = "eng_Latn" if target == "English" else "jpn_Jpan"
+            tgt_code = lang_nllb_map.get(target, "eng_Latn")
             
             try:
                 start_trans = time.time()
-                translated = translator(transcription, src_lang=src_code, tgt_lang=tgt_code, max_length=400)[0]['translation_text']
+                # Translate sentence by sentence
+                translated_sentences = []
+                for sentence in transcription_sentences:
+                    if sentence.strip():  # Skip empty sentences
+                        translated = translator(sentence, src_lang=src_code, tgt_lang=tgt_code, max_length=100)[0]['translation_text']
+                        translated_sentences.append(translated)
+                translated = " ".join(translated_sentences)
                 elapsed_trans = time.time() - start_trans
                 output += f"Translated to {target}: {translated.strip()}\n"
                 metadata = f"\n**Metadata:**\nTranscription Time: {elapsed_time:.2f} seconds\nTranslation Time: {elapsed_trans:.2f} seconds"
@@ -91,8 +98,9 @@ def transcribe_audio(audio_file, language, target):
         else:
             metadata = f"\n**Metadata:**\nTranscription Time: {elapsed_time:.2f} seconds"
         
-        return output + metadata
-
+        print(metadata)
+        return output
+    
     except Exception as e:
         return f"Error during transcription: {str(e)}"
 

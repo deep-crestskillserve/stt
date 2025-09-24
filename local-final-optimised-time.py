@@ -56,8 +56,8 @@ def transcribe_audio(audio_file, language):
         # Calculate elapsed time
         elapsed_time = time.time() - start_time
         
-        # Format output with transcription and time metadata
-        return f"{transcription}\n\n**Metadata:**\nTranscription Time: {elapsed_time:.2f} seconds"
+        print(f"Transcription time: {elapsed_time:.2f} seconds")
+        return f"{transcription}"
 
     except Exception as e:
         return f"Transcription error: {str(e)}"
